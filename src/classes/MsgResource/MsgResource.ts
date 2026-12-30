@@ -77,6 +77,14 @@ function branchPrefixes(key: string): string[] {
 }
 
 /**
+ * Looks up a message by key and returns it as a string. Returned by
+ * {@link MsgResource.getTranslator}.
+ *
+ * @typeParam K - Union of message keys. Defaults to `string`.
+ */
+export type MsgTranslator<K extends string = string> = (key: K, data?: Record<string, any>) => string;
+
+/**
  * A named collection of messages belonging to a {@link MsgProject}.
  *
  * Resources inherit format defaults from their project, support translation
@@ -489,6 +497,17 @@ export class MsgResource<K extends string = string> extends Map<K, MsgMessage> i
     }
 
     return translated;
+  }
+
+  /**
+   * Loads the translation for a locale and returns a translate function bound
+   * to it.
+   *
+   * The key type comes from `this` rather than the class parameter so that a
+   * typed resource stays assignable to a plain `MsgResource`.
+   */
+  public async getTranslator<T extends string>(this: MsgResource<T>, locale: string): Promise<MsgTranslator<T>> {
+    throw new Error('Not implemented.');
   }
 
   /**
