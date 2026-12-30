@@ -74,6 +74,33 @@ Notes:
 generated site to the git-ignored `docs/` folder; regenerate it on demand
 rather than committing it.
 
+## Working in a separate worktree
+
+Use a worktree when this checkout holds someone else's work (see "Shared
+checkouts" in `project/process.md`). Run these from the existing checkout,
+which stays untouched. `<dir>` is a new directory outside it.
+
+```sh
+git fetch origin
+
+# New branch
+git worktree add --no-track -b msg-42 <dir> origin/main
+# Or an existing branch that isn't checked out anywhere else
+git worktree add <dir> msg-42
+
+cd <dir> && npm ci
+```
+
+- `--no-track` stops the new branch tracking `main`. Push it the first time with
+  `git push -u origin msg-42`.
+- Each worktree needs its own `npm ci`, because `node_modules` isn't shared.
+- Files open in the user's editor belong to the original checkout, so point the
+  user to the PR to review changes.
+
+When the work is pushed, run `git worktree remove <dir>` from the original
+checkout. Git refuses if the worktree has uncommitted changes or untracked
+files; look at them instead of forcing it. The branch itself is kept.
+
 ## Checking downstream compatibility
 
 Process step 2.4 asks you to prototype against downstream repos (msg-cli,

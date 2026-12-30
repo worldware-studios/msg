@@ -56,7 +56,8 @@ that phase pass.
 ## Branches
 
 - Branch off an up-to-date default branch: `git checkout main && git pull`
-  before creating the work branch.
+  before creating the work branch. If the checkout holds other work, branch from
+  `origin/main` in a separate worktree instead (see `project/process.md`).
 - Name the work branch `<repo>-<issue number>` (e.g. `msg-42`).
 - Keep one branch per issue.
 

@@ -49,6 +49,19 @@ Say that the phase changed nothing and what was checked, then start the next
 phase in the same turn. Stop at the next phase that changes something. This
 never applies to phases 1 to 4, and the user can ask for every approval.
 
+### Shared checkouts
+
+Another session or the user may be working in the same checkout. Run
+`git status -sb` at the start of every phase, whenever you resume work, and
+before switching branches or committing. If the checkout is on a branch you
+didn't expect, or has changes you didn't make:
+
+1. Leave it as it is. Don't switch branches, stash, commit, or discard anything
+   there.
+2. Do your work in a separate worktree. See "Working in a separate worktree" in
+   `project/info.md`.
+3. Tell the user what you found and where you're working.
+
 ### 1. Review and verify the GitHub issue.
 1. If the user did not give an issue number, ask for one. If they ask you to
    open an issue (or none exists yet for the agreed work), create it with `gh
@@ -57,6 +70,8 @@ never applies to phases 1 to 4, and the user can ask for every approval.
 3. Summarize the issue in 250 words or less.
 4. Ask for feedback to confirm your understanding is correct. **[approval]**
 5. Ensure the default branch is current: `git checkout main && git pull`.
+   If the checkout holds other work, create a worktree instead (see "Shared
+   checkouts" above), which also covers the next step.
 6. Create a new branch off the default branch named `<repo>-<issue number>`
    (see branch rules in `project/rules.md`).
 
