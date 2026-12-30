@@ -2,6 +2,7 @@ import { MessageFormat, type MessageFormatOptions } from "messageformat";
 import { mf1ToMessage } from "@messageformat/icu-messageformat-1";
 import { MsgInterface, MSG_DEFAULT_FORMAT, type MsgAttributes, type MsgFormat, type MsgNote, type NoteTypes } from "../MsgInterface/MsgInterface.js";
 import { applyAttributes } from "../../lib/apply-attributes.js";
+import { sameFormatOptions } from "../../lib/same-format-options.js";
 
 /**
  * Plain data used to create a {@link MsgMessage}.
@@ -28,7 +29,10 @@ export type MsgMessageData<K extends string = string> = {
 export class MsgMessage implements MsgInterface {
   private _key: string;
   private _value: string;
+  /** Formatter for calls without options. */
   private _mf?: MessageFormat;
+  /** Formatter for the most recent options, with a copy of those options. */
+  private _optionsMf?: { options: MessageFormatOptions; mf: MessageFormat };
   private _attributes: MsgAttributes;
   private _notes: MsgNote[] = [];
 
@@ -105,15 +109,30 @@ export class MsgMessage implements MsgInterface {
   }
 
   /**
-   * Returns a cached MessageFormat formatter for this message's value.
+   * Returns a MessageFormat formatter for this message's value and `options`.
+   *
+   * Keeps at most two formatters: one for calls without options, and one for
+   * the most recent options, which is reused while their values stay the same.
    */
   private getFormatter(options?: MessageFormatOptions): MessageFormat {
-    if (!this._mf) {
-      this._mf = this.resolveFormat() === 'MF1'
-        ? mf1ToMessage(this.attributes.lang, this.value, options)
-        : new MessageFormat(this.attributes.lang, this.value, options);
+    if (!options || sameFormatOptions(options, {})) {
+      return this._mf ??= this.createFormatter();
     }
-    return this._mf;
+    if (!this._optionsMf || !sameFormatOptions(this._optionsMf.options, options)) {
+      // Copy the options so that changing them in place is noticed next time.
+      const copy = { ...options, functions: options.functions && { ...options.functions } };
+      this._optionsMf = { options: copy, mf: this.createFormatter(copy) };
+    }
+    return this._optionsMf.mf;
+  }
+
+  /**
+   * Builds a formatter for this message's value, according to its format.
+   */
+  private createFormatter(options?: MessageFormatOptions): MessageFormat {
+    return this.resolveFormat() === 'MF1'
+      ? mf1ToMessage(this.attributes.lang, this.value, options)
+      : new MessageFormat(this.attributes.lang, this.value, options);
   }
 
   /**

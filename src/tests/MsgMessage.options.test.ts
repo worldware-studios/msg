@@ -156,6 +156,14 @@ describe('MsgMessage format options (other cases)', () => {
     expect(calls()).toEqual([2, 1, 1]);
   });
 
+  test('null options from untyped callers mean the defaults', () => {
+    const msg = MsgMessage.create({
+      key: 'hi', value: 'Hi {$name}', attributes: { lang: 'en', format: 'MF2' },
+    });
+    // @ts-expect-error -- the types reject null, but JavaScript callers can pass it
+    expect(msg.format(data, null)).toBe(isolated);
+  });
+
   test('NONE messages return the raw value whatever the options', () => {
     const msg = MsgMessage.create({
       key: 'raw', value: 'Hi {name}', attributes: { lang: 'en', format: 'NONE' },
