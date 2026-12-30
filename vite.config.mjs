@@ -9,8 +9,11 @@ export default defineConfig({
       include: ['src/tests/**/*.test-d.ts']
     },
     coverage: {
+      // Without `include`, the report omits source files that no test loads.
+      include: ['src/**/*.ts'],
       exclude: [
-        '**/*.json'
+        '**/*.json',
+        'src/tests/**'
       ]
     }
   },
