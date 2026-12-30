@@ -77,20 +77,20 @@ rather than committing it.
 ## Checking downstream compatibility
 
 Process step 2.4 asks you to prototype against downstream repos (msg-cli,
-msg-react). To type-check one against your local build without touching its
-files or `node_modules`:
+msg-react, msg-examples). To type-check one against your local build without
+touching its files or `node_modules`:
 
 1. Run `npm run build` here so `dist/` matches your change.
 2. In a scratch directory outside both repos, write a `tsconfig.json` that
-   extends the downstream repo's config (for msg-react, its
-   `tsconfig.typetest.json`, so type tests are included) and maps the package
-   to your build:
+   extends the downstream repo's config (see the table below) and maps the
+   package to your build. For msg-react:
 
    ```jsonc
    {
      "extends": "<downstream>/tsconfig.typetest.json",
      "compilerOptions": {
        "rootDir": "/",
+       "incremental": false,
        "paths": { "@worldware/msg": ["<this repo>/dist/index.d.ts"] }
      },
      "include": ["<downstream>/src/**/*", "./probe.ts"],
@@ -99,12 +99,25 @@ files or `node_modules`:
    ```
 
    `rootDir` must contain every included file, so widen it when the scratch
-   directory is outside the downstream repo. A `probe.ts` that calls the new
-   or changed API (with `// @ts-expect-error` for calls that should fail) is
-   optional.
+   directory is outside the downstream repo. `incremental: false` stops `tsc`
+   writing a `.tsbuildinfo` file. A `probe.ts` that calls the new or changed
+   API (with `// @ts-expect-error` for calls that should fail) is optional.
 3. From the downstream repo, run `npx tsc -p <scratch>/tsconfig.json --noEmit`.
    Add `--listFiles` once to confirm `@worldware/msg` resolves to your `dist/`
    and not to the installed version.
+
+| Repo         | Extend                   | Also needed |
+| ------------ | ------------------------ | ----------- |
+| msg-cli      | `tsconfig.test.json`     | Nothing. Its `tsconfig.json` reports false `import.meta` errors in tests. |
+| msg-react    | `tsconfig.typetest.json` | Nothing. This config includes the type tests. |
+| msg-examples | `tsconfig.json`          | Add `next-env.d.ts` and `.next/types/**/*.ts` to `include`; run its build first if `.next/types` is missing. Repeat its `paths` aliases with absolute paths, because `paths` replaces the inherited ones. |
+
+Type-checking doesn't show runtime changes, and **msg-react's tests don't
+either**: they use mock messages and need `@worldware/msg` only for types, so
+they pass whatever changes here. If runtime behavior changes, find how the
+downstream repo calls the changed API, then make the same calls against
+`dist/index.mjs` in a scratch script. Before trusting any downstream test run,
+confirm that it loads your build.
 
 ## Continuous integration
 
