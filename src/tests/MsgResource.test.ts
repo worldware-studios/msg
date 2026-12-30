@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { MsgResource, MsgResourceData } from '../classes/MsgResource/MsgResource.js';
+import { MsgMessage } from '../classes/MsgMessage/MsgMessage.js';
 import { MsgProject, MsgProjectData } from '../classes/MsgProject/MsgProject.js';
 import { DEFAULT_ATTRIBUTES, MsgAttributes, MsgNote } from '../classes/MsgInterface/MsgInterface.js';
 
@@ -1354,6 +1355,196 @@ describe('MsgResource tests', () => {
     expect(message?.attributes.lang).toBe('fr'); // message-specific attribute
     expect(message?.attributes.dir).toBe('ltr'); // inherited from resource
     expect(message?.attributes.dnt).toBe(true); // message-specific attribute
+  });
+
+});
+
+describe('MsgResource: getTranslator', () => {
+
+  const translations: Record<string, MsgResourceData> = {
+    zh: {
+      title: 'Translator',
+      attributes: { lang: 'zh' },
+      messages: [
+        { key: 'greeting', value: '你好，{$name}！' },
+        { key: 'mf1', value: '你好，{name}！' },
+        { key: 'raw', value: '原样 {name}' }
+      ]
+    }
+  };
+
+  function setup() {
+    const loader = vi.fn(async (_project: string, _title: string, lang: string) => {
+      const data = translations[lang];
+      if (!data) {
+        throw new Error(`No translation file for ${lang}`);
+      }
+      return data;
+    });
+    const project = MsgProject.create({
+      project: { name: 'test', version: 1 },
+      locales: {
+        sourceLocale: 'en',
+        pseudoLocale: 'en-XA',
+        targetLocales: { en: ['en'], zh: ['zh'], de: ['de'], empty: [] }
+      },
+      loader
+    });
+    const resource = MsgResource.create({
+      title: 'Translator',
+      attributes: { lang: 'en' },
+      messages: [
+        { key: 'greeting', value: 'Hello, {$name}!' },
+        { key: 'mf1', value: 'Hello, {name}!', attributes: { format: 'MF1' } },
+        { key: 'raw', value: 'Raw {name}', attributes: { format: 'NONE' } },
+        { key: 'untranslated', value: 'Source only' }
+      ]
+    }, project);
+    return { loader, resource };
+  }
+
+  // Silences the expected warnings and lets every test assert on them.
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('calls getTranslation() with the locale and does not warn on success', async () => {
+    const { resource } = setup();
+    const getTranslation = vi.spyOn(resource, 'getTranslation');
+
+    await resource.getTranslator('zh');
+
+    expect(getTranslation).toHaveBeenCalledTimes(1);
+    expect(getTranslation).toHaveBeenCalledWith('zh');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test.each(['greeting', 'mf1', 'raw'])('formats the translated "%s" message when data is given', async key => {
+    const { resource } = setup();
+    const translated = await resource.getTranslation('zh');
+    const t = await resource.getTranslator('zh');
+
+    const result = t(key, { name: 'Ada' });
+
+    expect(result).toBe(translated.get(key)?.format({ name: 'Ada' }));
+    expect(result).not.toBe(resource.get(key)?.format({ name: 'Ada' }));
+  });
+
+  test.each(['greeting', 'mf1', 'raw'])('passes options to format() for the "%s" message', async key => {
+    const { resource } = setup();
+    const options = { bidiIsolation: 'none' } as const;
+    const translated = await resource.getTranslation('zh');
+    const t = await resource.getTranslator('zh');
+    const format = vi.spyOn(MsgMessage.prototype, 'format');
+
+    const result = t(key, { name: 'Ada' }, options);
+
+    expect(format).toHaveBeenCalledTimes(1);
+    expect(format).toHaveBeenCalledWith({ name: 'Ada' }, options);
+    expect(result).toBe(translated.get(key)?.format({ name: 'Ada' }, options));
+  });
+
+  test('options change the formatted output', async () => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t('greeting', { name: 'Ada' }, { bidiIsolation: 'none' })).toBe('你好，Ada！');
+  });
+
+  test.each(['greeting', 'mf1'])('applies the options of each call to the "%s" message', async key => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t(key, { name: 'Ada' })).toBe('你好，\u2068Ada\u2069！');
+    expect(t(key, { name: 'Ada' }, { bidiIsolation: 'none' })).toBe('你好，Ada！');
+    expect(t(key, { name: 'Ada' })).toBe('你好，\u2068Ada\u2069！');
+  });
+
+  test('ignores options when data is omitted', async () => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t('greeting', undefined, { bidiIsolation: 'none' })).toBe('你好，{$name}！');
+  });
+
+  test('returns the plain translated value when data is omitted', async () => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t('greeting')).toBe('你好，{$name}！');
+    expect(t('mf1')).toBe('你好，{name}！');
+  });
+
+  test('treats an empty data object as data and formats the message', async () => {
+    const { resource } = setup();
+    const message = resource.add('escaped', 'Braces: \\{ok\\}').get('escaped');
+    const t = await resource.getTranslator('zh');
+
+    expect(t('escaped', {})).toBe('Braces: {ok}');
+    expect(t('escaped')).toBe(message?.value);
+  });
+
+  test('uses the source message when the translation does not include the key', async () => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t('untranslated')).toBe('Source only');
+  });
+
+  test('returns the key when it is not in the resource, without warning', async () => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t('no.such.key')).toBe('no.such.key');
+    expect(t('no.such.key', { name: 'Ada' })).toBe('no.such.key');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('loads the translation once, however often the translate function is called', async () => {
+    const { loader, resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    t('greeting', { name: 'Ada' });
+    t('greeting', { name: 'Grace' });
+    t('raw');
+
+    expect(loader).toHaveBeenCalledTimes(1);
+  });
+
+  test('pseudo-localizes for the pseudo-locale', async () => {
+    const { loader, resource } = setup();
+    const t = await resource.getTranslator('en-XA');
+
+    const result = t('greeting', { name: 'Ada' });
+
+    expect(result).toContain('Ada');
+    expect(result).not.toBe(resource.get('greeting')?.format({ name: 'Ada' }));
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['the locale is unsupported', 'fr', 'Unsupported locale'],
+    ['the language chain is empty', 'empty', 'Empty language chain'],
+    ['the loader fails', 'de', 'No translation file']
+  ])('warns once and uses the source messages when %s', async (_reason, locale, errorText) => {
+    const { resource } = setup();
+
+    const t = await resource.getTranslator(locale);
+
+    expect(t('greeting', { name: 'Ada' })).toBe(resource.get('greeting')?.format({ name: 'Ada' }));
+    expect(t('untranslated')).toBe('Source only');
+    expect(t('no.such.key')).toBe('no.such.key');
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const [message, error] = warn.mock.calls[0] ?? [];
+    expect(message).toContain('Translator');
+    expect(message).toContain(`"${locale}"`);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).toContain(errorText);
   });
 
 });

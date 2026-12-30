@@ -3,7 +3,7 @@
  * Vitest's typecheck mode and are also covered by `npx tsc --noEmit`.
  */
 import { describe, expectTypeOf, test } from 'vitest';
-import { MsgResource, type MsgResourceData, type MsgTree, type MsgTreeNode } from '../classes/MsgResource/MsgResource.js';
+import { MsgResource, type MsgResourceData, type MsgTranslator, type MsgTree, type MsgTreeNode } from '../classes/MsgResource/MsgResource.js';
 import { MsgMessage } from '../classes/MsgMessage/MsgMessage.js';
 import { MsgProject } from '../classes/MsgProject/MsgProject.js';
 
@@ -105,5 +105,26 @@ describe('MsgTree', () => {
   test('toTree() on an untyped resource returns MsgTreeNode', () => {
     const plain: MsgResource = typed;
     expectTypeOf(plain.toTree()).toEqualTypeOf<MsgTreeNode>();
+  });
+});
+
+describe('MsgTranslator', () => {
+  test('getTranslator() is typed from the resource keys', () => {
+    expectTypeOf(typed.getTranslator('zh')).toEqualTypeOf<Promise<MsgTranslator<TypedKeys>>>();
+  });
+
+  test('the translate function accepts known keys and rejects unknown ones', () => {
+    const t = {} as MsgTranslator<TypedKeys>;
+    expectTypeOf(t).parameter(0).toEqualTypeOf<TypedKeys>();
+    expectTypeOf(t).parameter(1).toEqualTypeOf<Record<string, any> | undefined>();
+    expectTypeOf(t).parameter(2).toEqualTypeOf<Parameters<MsgMessage['format']>[1]>();
+    expectTypeOf(t).returns.toEqualTypeOf<string>();
+    expectTypeOf<'home.titel'>().not.toExtend<Parameters<typeof t>[0]>();
+  });
+
+  test('getTranslator() on an untyped resource accepts any string key', () => {
+    const plain: MsgResource = typed;
+    expectTypeOf(plain.getTranslator('zh')).toEqualTypeOf<Promise<MsgTranslator>>();
+    expectTypeOf<MsgTranslator>().parameter(0).toEqualTypeOf<string>();
   });
 });
