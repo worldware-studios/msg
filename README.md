@@ -166,6 +166,21 @@ resource.get('sampleKey2')?.f({ name: 'Alice' }); // "Hi, Alice"
 resource.get('sampleKey')?.s();                   // "Sample value."
 ```
 
+#### Format options
+
+Pass MessageFormat options as the second argument to `format()`, `f()` or `formatToParts()`. They apply to that call only:
+
+```javascript
+const greeting = resource.get('sampleKey2');
+
+// By default, text placeholders are wrapped in invisible Unicode characters that
+// keep mixed left-to-right and right-to-left text in the right order.
+greeting?.format({ name: 'Alice' });                            // 'Hi, \u2068Alice\u2069'
+greeting?.format({ name: 'Alice' }, { bidiIsolation: 'none' }); // 'Hi, Alice'
+```
+
+Each message keeps one formatter for calls without options and one for the most recent options, so repeating the same options is fast.
+
 ### Typed message keys and the message tree
 
 Define a resource's messages `as const` and TypeScript infers its keys: `get()`, `has()`, and `toTree()` then reject keys the resource doesn't define. `toTree()` returns a nested view of dot-separated keys.
@@ -368,9 +383,9 @@ const data = resource.getData();
 - `create(data: MsgMessageData): MsgMessage` - Create a new message
 
 **Methods:**
-- `format(data: Record<string, any>, options?: MessageFormatOptions): string` - Format the message according to its resolved `format`: `MF2` uses MessageFormat 2, `MF1` compiles via `@messageformat/icu-messageformat-1`, and `NONE` returns the raw value
+- `format(data: Record<string, any>, options?: MessageFormatOptions): string` - Format the message according to its resolved `format`: `MF2` uses MessageFormat 2, `MF1` compiles via `@messageformat/icu-messageformat-1`, and `NONE` returns the raw value. `options` apply to that call only
 - `f(data: Record<string, any>, options?: MessageFormatOptions): string` - Alias for `format()`
-- `formatToParts(data: Record<string, any>, options?: MessageFormatOptions): MessagePart[]` - Format to parts (for `NONE`, a single `{ type: 'text', value }` part)
+- `formatToParts(data: Record<string, any>, options?: MessageFormatOptions): MessagePart[]` - Format to parts (for `NONE`, a single `{ type: 'text', value }` part). `options` apply to that call only
 - `toString(): string` - Return the raw message value
 - `s(): string` - Alias for `toString()`
 - `addNote(type: NoteTypes, content: string): MsgMessage` - Add a note (returns `this` for chaining)
