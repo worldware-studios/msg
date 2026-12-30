@@ -507,7 +507,22 @@ export class MsgResource<K extends string = string> extends Map<K, MsgMessage> i
    * typed resource stays assignable to a plain `MsgResource`.
    */
   public async getTranslator<T extends string>(this: MsgResource<T>, locale: string): Promise<MsgTranslator<T>> {
-    throw new Error('Not implemented.');
+    let resource: MsgResource<T> = this;
+    try {
+      resource = await this.getTranslation(locale);
+    } catch (error) {
+      // Showing source text beats failing to render; callers that need the
+      // error can call getTranslation() directly.
+      console.warn(`Could not load the "${locale}" translation of "${this.title}"; using the source messages.`, error);
+    }
+
+    return (key, data) => {
+      const message = resource.get(key);
+      if (!message) {
+        return key;
+      }
+      return data ? message.format(data) : message.toString();
+    };
   }
 
   /**
