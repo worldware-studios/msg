@@ -139,6 +139,12 @@ export class MsgMessage implements MsgInterface {
    * Formats the message with the given placeholder data.
    *
    * For `NONE` format messages, returns the raw value unchanged.
+   *
+   * @param data - Values for the message's placeholders.
+   * @param options - MessageFormat options for this call only; later calls
+   *   aren't affected. Repeating the same options reuses a formatter, and
+   *   changing them builds a new one.
+   * @returns The formatted message.
    */
   public format(data: Record<string, any>, options?: MessageFormatOptions) {
     // NONE messages are not formatted; the raw string is returned as-is.
@@ -168,6 +174,12 @@ export class MsgMessage implements MsgInterface {
    * Formats the message into structured parts with the given placeholder data.
    *
    * For `NONE` format messages, returns a single text part with the raw value.
+   *
+   * @param data - Values for the message's placeholders.
+   * @param options - MessageFormat options for this call only; later calls
+   *   aren't affected. Repeating the same options reuses a formatter, and
+   *   changing them builds a new one.
+   * @returns The formatted message as a list of parts.
    */
   public formatToParts(data: Record<string, any>, options?: MessageFormatOptions) {
     // NONE messages have no placeholders to resolve; return the raw text part.
