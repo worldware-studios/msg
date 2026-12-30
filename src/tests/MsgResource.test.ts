@@ -1437,7 +1437,6 @@ describe('MsgResource: getTranslator', () => {
   test.each(['greeting', 'mf1', 'raw'])('passes options to format() for the "%s" message', async key => {
     const { resource } = setup();
     const options = { bidiIsolation: 'none' } as const;
-    // A separate translation, because messages cache their formatter.
     const translated = await resource.getTranslation('zh');
     const t = await resource.getTranslator('zh');
     const format = vi.spyOn(MsgMessage.prototype, 'format');
@@ -1454,6 +1453,15 @@ describe('MsgResource: getTranslator', () => {
     const t = await resource.getTranslator('zh');
 
     expect(t('greeting', { name: 'Ada' }, { bidiIsolation: 'none' })).toBe('你好，Ada！');
+  });
+
+  test.each(['greeting', 'mf1'])('applies the options of each call to the "%s" message', async key => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t(key, { name: 'Ada' })).toBe('你好，\u2068Ada\u2069！');
+    expect(t(key, { name: 'Ada' }, { bidiIsolation: 'none' })).toBe('你好，Ada！');
+    expect(t(key, { name: 'Ada' })).toBe('你好，\u2068Ada\u2069！');
   });
 
   test('ignores options when data is omitted', async () => {
