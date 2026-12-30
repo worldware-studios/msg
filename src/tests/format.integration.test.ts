@@ -132,6 +132,67 @@ describe('format integration: mixed MF1/MF2/NONE within one project', () => {
   });
 });
 
+describe('format integration: options vary between calls', () => {
+  const none = { bidiIsolation: 'none' } as const;
+
+  /** An MF1 project whose resource overrides one message to MF2, with a zh translation. */
+  const createResource = () => {
+    const project = MsgProject.create({
+      ...projectData('MF1'),
+      loader: async () => ({
+        title: 'Home',
+        attributes: { lang: 'zh', dir: 'ltr' },
+        messages: [
+          { key: 'home.mf1', value: '你好 {name}' },
+          { key: 'home.mf2', value: '欢迎 {$name}' }
+        ]
+      })
+    });
+    return MsgResource.create({
+      title: 'Home',
+      attributes: { lang: 'en', dir: 'ltr' },
+      messages: [
+        { key: 'home.mf1', value: 'Hi {name}' },
+        { key: 'home.mf2', value: 'Welcome {$name}', attributes: { format: 'MF2' } }
+      ] as const
+    }, project);
+  };
+
+  const cases = [
+    { key: 'home.mf1', en: 'Hi', zh: '你好' },
+    { key: 'home.mf2', en: 'Welcome', zh: '欢迎' }
+  ] as const;
+
+  test.each(cases)('messages from a resource apply each call\'s options ($key)', ({ key, en }) => {
+    const resource = createResource();
+
+    expect(resource.get(key)?.format({ name: 'Ada' })).toBe(`${en} \u2068Ada\u2069`);
+    expect(resource.get(key)?.format({ name: 'Bo' }, none)).toBe(`${en} Bo`);
+    expect(resource.get(key)?.format({ name: 'Cy' })).toBe(`${en} \u2068Cy\u2069`);
+  });
+
+  test.each(cases)('translated messages apply each call\'s options ($key)', async ({ key, en, zh }) => {
+    const resource = createResource();
+    resource.get(key)?.format({ name: 'Ada' }, none); // options used on the source message
+
+    const translated = await resource.getTranslation('zh');
+
+    expect(translated.get(key)?.format({ name: 'Ada' })).toBe(`${zh} \u2068Ada\u2069`);
+    expect(translated.get(key)?.format({ name: 'Ada' }, none)).toBe(`${zh} Ada`);
+    expect(translated.get(key)?.format({ name: 'Ada' })).toBe(`${zh} \u2068Ada\u2069`);
+    expect(resource.get(key)?.format({ name: 'Ada' })).toBe(`${en} \u2068Ada\u2069`);
+  });
+
+  test('messages reached through a tree apply each call\'s options', () => {
+    const { home } = createResource().toTree();
+
+    expect(home.mf1.f({ name: 'Ada' }, none)).toBe('Hi Ada');
+    expect(home.mf1.f({ name: 'Ada' })).toBe('Hi \u2068Ada\u2069');
+    expect(home.mf2.f({ name: 'Ada' }, none)).toBe('Welcome Ada');
+    expect(home.mf2.f({ name: 'Ada' })).toBe('Welcome \u2068Ada\u2069');
+  });
+});
+
 describe('format coverage: default fallbacks', () => {
   test('project format falls back to MF2 when explicitly undefined', () => {
     const data = projectData();
