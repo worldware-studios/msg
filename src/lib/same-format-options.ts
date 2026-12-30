@@ -12,5 +12,15 @@ export function sameFormatOptions(
   a: MessageFormatOptions,
   b: MessageFormatOptions
 ): boolean {
-  throw new Error('Not implemented');
+  const { functions: aFunctions, ...aRest } = a;
+  const { functions: bFunctions, ...bRest } = b;
+  return sameEntries(aRest, bRest) && sameEntries(aFunctions, bFunctions);
+}
+
+/** Whether two objects have the same values, ignoring `undefined` ones. */
+function sameEntries(
+  a: Readonly<Record<string, unknown>> = {},
+  b: Readonly<Record<string, unknown>> = {}
+): boolean {
+  return Object.keys({ ...a, ...b }).every(key => a[key] === b[key]);
 }
