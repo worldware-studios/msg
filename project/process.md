@@ -36,6 +36,19 @@ apply clear, default improvements in the same turn when that keeps momentum
 (especially phase 5). Still report what changed; defer only contested or
 ambiguous choices for a separate confirmation.
 
+**Phases with no changes.** Phases 5 to 8 may continue into the next phase
+without waiting for approval when all of these are true:
+
+- The user approved entering the phase, or this rule allowed it.
+- The phase's work was done and changed no files.
+- The checks relevant to the phase pass, and CI is green.
+- There is nothing for the user to decide: no open question, contested choice,
+  or finding that affects the design or scope.
+
+Say that the phase changed nothing and what was checked, then start the next
+phase in the same turn. Stop at the next phase that changes something. This
+never applies to phases 1 to 4, and the user can ask for every approval.
+
 ### 1. Review and verify the GitHub issue.
 1. If the user did not give an issue number, ask for one. If they ask you to
    open an issue (or none exists yet for the agreed work), create it with `gh
