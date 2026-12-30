@@ -423,6 +423,77 @@ describe('MsgMessage tests', () => {
   })
 });
 
+describe.each(['MF1', 'MF2'] as const)('MsgMessage %s formatting options', format => {
+  const make = () => MsgMessage.create({
+    key: 'hi',
+    value: format === 'MF1' ? 'Hi {name}' : 'Hi {$name}',
+    attributes: { lang: 'en', format }
+  });
+  const data = { name: 'A' };
+  const plain = { bidiIsolation: 'none' } as const;
+  const isolated = 'Hi \u2068A\u2069';
+
+  test('format uses the current options and restores the defaults', () => {
+    const msg = make();
+    expect(msg.format(data)).toBe(isolated);
+    expect(msg.format(data, plain)).toBe('Hi A');
+    expect(msg.format(data, { bidiIsolation: 'default' })).toBe(isolated);
+    expect(msg.format(data, plain)).toBe('Hi A');
+    expect(msg.format(data)).toBe(isolated);
+  });
+
+  test('formatToParts can start with options and switch back and forth', () => {
+    const msg = make();
+    const types = (options?: typeof plain) => msg.formatToParts(data, options).map(part => part.type);
+    expect(types(plain)).toEqual(['text', 'string']);
+    expect(types()).toEqual(['text', 'bidiIsolation', 'string', 'bidiIsolation']);
+    expect(types(plain)).toEqual(['text', 'string']);
+  });
+
+  test('options do not leak between format and formatToParts in either direction', () => {
+    const msg = make();
+    expect(msg.format(data, plain)).toBe('Hi A');
+    expect(msg.formatToParts(data)).toEqual(make().formatToParts(data));
+
+    const other = make();
+    expect(other.formatToParts(data, plain)).toEqual(make().formatToParts(data, plain));
+    expect(other.format(data)).toBe(isolated);
+  });
+
+  test('reuses equivalent options and evicts old entries without evicting the default', () => {
+    const msg = make();
+    const defaultFormatter = msg['getFormatter']();
+    const first = msg['getFormatter']({ dir: 'ltr', bidiIsolation: 'none' });
+    expect(first).not.toBe(defaultFormatter);
+    expect(msg['getFormatter']({ bidiIsolation: 'none', dir: 'ltr' })).toBe(first);
+
+    for (const dir of ['auto', 'ltr', 'rtl'] as const) {
+      for (const localeMatcher of ['lookup', 'best fit'] as const) {
+        msg.formatToParts(data, { dir, localeMatcher });
+      }
+    }
+    expect(msg['getFormatter']({ dir: 'ltr', bidiIsolation: 'none' })).not.toBe(first);
+    expect(msg['getFormatter']()).toBe(defaultFormatter);
+  });
+});
+
+test('MsgMessage distinguishes custom functions even when the same options object is updated', () => {
+  const msg = MsgMessage.create({ key: 'label', value: '{:label}', attributes: { lang: 'en' } });
+  const label = (value: string) => vi.fn().mockReturnValue({ type: 'string', toString: () => value });
+  const options = { bidiIsolation: 'none' as const, functions: { label: label('first') } };
+  expect(msg.format({}, options)).toBe('first');
+  options.functions.label = label('second');
+  expect(msg.format({}, options)).toBe('second');
+});
+
+test('MsgMessage NONE ignores options for both strings and parts', () => {
+  const value = 'Hi {$name}';
+  const msg = MsgMessage.create({ key: 'hi', value, attributes: { format: 'NONE' } });
+  const options = { bidiIsolation: 'none' } as const;
+  expect(msg.format({ name: 'A' }, options)).toBe(value);
+  expect(msg.formatToParts({ name: 'A' }, options)).toEqual([{ type: 'text', value }]);
+});
+
 describe('MsgMessage aliases', () => {
 
   const mf2 = () => MsgMessage.create({
@@ -462,11 +533,11 @@ describe('MsgMessage aliases', () => {
   });
 
   test('f() matches format() when options are passed', () => {
+    const msg = mf2();
     const options = { bidiIsolation: 'none' } as const;
-    // Separate instances: the formatter is cached on first use, so options
-    // only take effect on a message's first format call.
-    expect(mf2().f({ name: 'Ada' }, options)).toBe(mf2().format({ name: 'Ada' }, options));
-    expect(mf2().f({ name: 'Ada' }, options)).toBe('Hello, Ada!');
+    expect(msg.f({ name: 'Ada' }, options)).toBe('Hello, Ada!');
+    expect(msg.f({ name: 'Ada' })).toBe('Hello, \u2068Ada\u2069!');
+    expect(msg.f({ name: 'Ada' }, options)).toBe(msg.format({ name: 'Ada' }, options));
   });
 
   test('f() delegates to format() with the same arguments', () => {

@@ -3,6 +3,19 @@ import { mf1ToMessage } from "@messageformat/icu-messageformat-1";
 import { MsgInterface, MSG_DEFAULT_FORMAT, type MsgAttributes, type MsgFormat, type MsgNote, type NoteTypes } from "../MsgInterface/MsgInterface.js";
 import { applyAttributes } from "../../lib/apply-attributes.js";
 
+const MAX_OPTION_FORMATTERS = 4;
+
+// Keep function references in the key. JSON serialization would drop them.
+function formatterKey({ bidiIsolation, dir, localeMatcher, functions }: MessageFormatOptions) {
+  const key: unknown[] = [bidiIsolation, dir, localeMatcher];
+  if (functions) {
+    for (const name of Object.keys(functions).sort()) {
+      key.push(name, functions[name]);
+    }
+  }
+  return key;
+}
+
 /**
  * Plain data used to create a {@link MsgMessage}.
  *
@@ -29,6 +42,7 @@ export class MsgMessage implements MsgInterface {
   private _key: string;
   private _value: string;
   private _mf?: MessageFormat;
+  private _optionFormatters?: { key: unknown[]; formatter: MessageFormat }[];
   private _attributes: MsgAttributes;
   private _notes: MsgNote[] = [];
 
@@ -104,16 +118,29 @@ export class MsgMessage implements MsgInterface {
     return this.attributes.format ?? MSG_DEFAULT_FORMAT;
   }
 
-  /**
-   * Returns a cached MessageFormat formatter for this message's value.
-   */
+  private createFormatter(options?: MessageFormatOptions): MessageFormat {
+    return this.resolveFormat() === 'MF1'
+      ? mf1ToMessage(this.attributes.lang, this.value, options)
+      : new MessageFormat(this.attributes.lang, this.value, options);
+  }
+
   private getFormatter(options?: MessageFormatOptions): MessageFormat {
-    if (!this._mf) {
-      this._mf = this.resolveFormat() === 'MF1'
-        ? mf1ToMessage(this.attributes.lang, this.value, options)
-        : new MessageFormat(this.attributes.lang, this.value, options);
+    // Keep the common case independent of eviction in the options cache.
+    if (!options) {
+      return this._mf ??= this.createFormatter();
     }
-    return this._mf;
+
+    const key = formatterKey(options);
+    const cache = this._optionFormatters ??= [];
+    const cached = cache.find(entry =>
+      entry.key.length === key.length && entry.key.every((value, i) => value === key[i])
+    );
+    if (cached) return cached.formatter;
+
+    const formatter = this.createFormatter(options);
+    if (cache.length === MAX_OPTION_FORMATTERS) cache.shift();
+    cache.push({ key, formatter });
+    return formatter;
   }
 
   /**
