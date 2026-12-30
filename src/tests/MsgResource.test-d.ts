@@ -117,6 +117,7 @@ describe('MsgTranslator', () => {
     const t = {} as MsgTranslator<TypedKeys>;
     expectTypeOf(t).parameter(0).toEqualTypeOf<TypedKeys>();
     expectTypeOf(t).parameter(1).toEqualTypeOf<Record<string, any> | undefined>();
+    expectTypeOf(t).parameter(2).toEqualTypeOf<Parameters<MsgMessage['format']>[1]>();
     expectTypeOf(t).returns.toEqualTypeOf<string>();
     expectTypeOf<'home.titel'>().not.toExtend<Parameters<typeof t>[0]>();
   });

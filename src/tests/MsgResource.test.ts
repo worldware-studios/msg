@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { MsgResource, MsgResourceData } from '../classes/MsgResource/MsgResource.js';
+import { MsgMessage } from '../classes/MsgMessage/MsgMessage.js';
 import { MsgProject, MsgProjectData } from '../classes/MsgProject/MsgProject.js';
 import { DEFAULT_ATTRIBUTES, MsgAttributes, MsgNote } from '../classes/MsgInterface/MsgInterface.js';
 
@@ -1431,6 +1432,35 @@ describe('MsgResource: getTranslator', () => {
 
     expect(result).toBe(translated.get(key)?.format({ name: 'Ada' }));
     expect(result).not.toBe(resource.get(key)?.format({ name: 'Ada' }));
+  });
+
+  test.each(['greeting', 'mf1', 'raw'])('passes options to format() for the "%s" message', async key => {
+    const { resource } = setup();
+    const options = { bidiIsolation: 'none' } as const;
+    // A separate translation, because messages cache their formatter.
+    const translated = await resource.getTranslation('zh');
+    const t = await resource.getTranslator('zh');
+    const format = vi.spyOn(MsgMessage.prototype, 'format');
+
+    const result = t(key, { name: 'Ada' }, options);
+
+    expect(format).toHaveBeenCalledTimes(1);
+    expect(format).toHaveBeenCalledWith({ name: 'Ada' }, options);
+    expect(result).toBe(translated.get(key)?.format({ name: 'Ada' }, options));
+  });
+
+  test('options change the formatted output', async () => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t('greeting', { name: 'Ada' }, { bidiIsolation: 'none' })).toBe('你好，Ada！');
+  });
+
+  test('ignores options when data is omitted', async () => {
+    const { resource } = setup();
+    const t = await resource.getTranslator('zh');
+
+    expect(t('greeting', undefined, { bidiIsolation: 'none' })).toBe('你好，{$name}！');
   });
 
   test('returns the plain translated value when data is omitted', async () => {
