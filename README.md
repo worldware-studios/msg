@@ -264,6 +264,22 @@ const zhResource = await resource.getTranslation('zh');
 const messages = await getMessages();
 ```
 
+### Getting a translate function
+
+`getTranslator()` loads a translation once and returns a function that looks up and formats messages by key:
+
+```javascript
+const t = await resource.getTranslator('zh');
+
+t('sampleKey2', { name: 'Alice' });                            // formatted, like format()
+t('sampleKey2', { name: 'Alice' }, { bidiIsolation: 'none' }); // with format options
+t('sampleKey');                                                // raw value, like toString()
+```
+
+- **Missing messages:** a message without a translation uses the source text. A key that isn't in the resource returns the key itself.
+- **Load failures:** if the translation can't be loaded, `getTranslator()` logs a warning and the function uses the source messages. This applies even if only one file in a [fallback chain](#language-fallbacks-and-translation-layering) fails, unless your loader handles the error, as the one in [Basic Setup](#basic-setup) does. To handle the error yourself, call `getTranslation()`.
+- **Invalid syntax:** formatting a translation with invalid MessageFormat syntax throws, as `format()` does.
+
 ### Language fallbacks and translation layering
 
 The project's `targetLocales` maps each requested locale to a **fallback chain**: an array of locale codes ordered from least specific to most specific (e.g. base language first, then region-specific). For example, `'zh-HK': ['zh', 'zh-Hant', 'zh-HK']` means that when you request `zh-HK`, the chain is first `zh`, then `zh-Hant`, then `zh-HK`. You can get the chain for any locale with `project.getTargetLocale(locale)`.
@@ -368,6 +384,7 @@ const data = resource.getData();
 - `addNote(type: NoteTypes, content: string): MsgResource` - Add a note (returns `this` for chaining)
 - `translate(data: MsgResourceData): MsgResource<K>` - Create a translated version. Keys that aren't in this resource are ignored
 - `getTranslation(lang?: string): Promise<MsgResource<K>>` - Load and apply translations. When `lang` matches the project's `pseudoLocale`, returns a resource with message values pseudo-localized according to each message's resolved `format` (`MF1` / `MF2` / `NONE`) instead of loading from the loader. When `lang` is omitted, returns a clone of the current resource.
+- `getTranslator(locale: string): Promise<MsgTranslator<K>>` - Load a translation and return a translate function bound to it. If loading fails, logs a warning and uses this resource's own messages
 - `getProject(): MsgProject` - Returns the project instance associated with the resource
 - `getData(stripNotes?: boolean): MsgResourceData<K>` - Get resource data. Message objects in the output omit `attributes` when they match the resource's attributes (to avoid redundancy). The resource's `format` is omitted when it equals the project's, and a message's `format` is omitted when it equals the resource's
 - `toJSON(stripNotes?: boolean): string` - Serialize to JSON
@@ -405,6 +422,7 @@ const data = resource.getData();
 - `MsgResourceData<K = string>` / `MsgMessageData<K = string>` - Plain resource and message data; `K` is the message key type.
 - `MsgTree<K>` - Nested view of keys `K`: for `'home.title' | 'footer'`, `{ home: { title: MsgMessage }; footer: MsgMessage }`. `MsgTree<string>` is `MsgTreeNode`.
 - `MsgTreeNode` - `{ readonly [segment: string]: MsgMessage | MsgTreeNode }`; the tree of an untyped resource.
+- `MsgTranslator<K = string>` - `(key: K, data?: Record<string, any>, options?: MessageFormatOptions) => string`; the function returned by `getTranslator()`.
 
 ### Pseudo-localization helpers
 
