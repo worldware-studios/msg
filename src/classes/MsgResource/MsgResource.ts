@@ -81,6 +81,12 @@ function branchPrefixes(key: string): string[] {
  * Looks up a message by key and returns it as a string. Returned by
  * {@link MsgResource.getTranslator}.
  *
+ * - With `data`, returns the same result as calling
+ *   {@link MsgMessage.format} with `data` and `options`, and throws if the
+ *   message's syntax is invalid.
+ * - Without `data`, returns the raw message value and ignores `options`.
+ * - Returns the key itself when the resource has no such message.
+ *
  * @typeParam K - Union of message keys. Defaults to `string`.
  */
 export type MsgTranslator<K extends string = string> = (
@@ -508,8 +514,23 @@ export class MsgResource<K extends string = string> extends Map<K, MsgMessage> i
    * Loads the translation for a locale and returns a translate function bound
    * to it.
    *
+   * ```ts
+   * const t = await resource.getTranslator('fr');
+   * t('home.title', { name: 'Ada' }); // formatted
+   * t('home.footer');                 // raw value
+   * ```
+   *
+   * The translation is loaded once, as by {@link MsgResource.getTranslation}.
+   * If that fails for any reason, this logs a warning and the translate
+   * function uses this resource's own messages. That includes one failed file
+   * in a fallback chain, even if the others loaded. To handle the error
+   * yourself, call `getTranslation()` instead.
+   *
    * The key type comes from `this` rather than the class parameter so that a
    * typed resource stays assignable to a plain `MsgResource`.
+   *
+   * @param locale - The locale to load, as for `getTranslation()`.
+   * @returns A promise for the translate function, which is synchronous.
    */
   public async getTranslator<T extends string>(this: MsgResource<T>, locale: string): Promise<MsgTranslator<T>> {
     let resource: MsgResource<T> = this;

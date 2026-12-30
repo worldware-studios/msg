@@ -129,6 +129,18 @@ get a pseudo-localized resource for UI testing. Literal text is transformed whil
 MF1/MF2 placeholders and syntax are preserved according to each message's
 `format`.
 
+To look up and format messages by key, get a translate function instead:
+
+```typescript
+const t = await resource.getTranslator('es');
+
+t('greeting', { name: 'Alice' }); // formatted translation
+t('greeting');                    // raw message value
+```
+
+If the translation can't be loaded, `getTranslator()` logs a warning and uses
+the source messages, while `getTranslation()` throws.
+
 ## Next steps
 
 - Read [`README.md`](./README.md) for the complete API, serialization rules,
