@@ -1,3 +1,4 @@
+import type { MessageFormatOptions } from "messageformat";
 import { type MsgMessageData, MsgMessage } from "../MsgMessage/MsgMessage.js";
 import { MSG_DEFAULT_FORMAT, MsgInterface, type MsgAttributes, type MsgNote, type NoteTypes } from "../MsgInterface/MsgInterface.js";
 import { applyAttributes } from "../../lib/apply-attributes.js";
@@ -82,7 +83,11 @@ function branchPrefixes(key: string): string[] {
  *
  * @typeParam K - Union of message keys. Defaults to `string`.
  */
-export type MsgTranslator<K extends string = string> = (key: K, data?: Record<string, any>) => string;
+export type MsgTranslator<K extends string = string> = (
+  key: K,
+  data?: Record<string, any>,
+  options?: MessageFormatOptions
+) => string;
 
 /**
  * A named collection of messages belonging to a {@link MsgProject}.
@@ -516,12 +521,12 @@ export class MsgResource<K extends string = string> extends Map<K, MsgMessage> i
       console.warn(`Could not load the "${locale}" translation of "${this.title}"; using the source messages.`, error);
     }
 
-    return (key, data) => {
+    return (key, data, options) => {
       const message = resource.get(key);
       if (!message) {
         return key;
       }
-      return data ? message.format(data) : message.toString();
+      return data ? message.format(data, options) : message.toString();
     };
   }
 
